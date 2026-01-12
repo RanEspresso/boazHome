@@ -1,0 +1,152 @@
+openapi: 3.0.3
+info:
+  title: Trial Issue Log API - Health Check
+  description: Health check endpoint for API Foundation & Data Connectivity milestone
+  version: 1.0.0
+  contact:
+    name: Trial Issue Log
+
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+  - url: http://{ec2-public-ip}:3000
+    description: AWS EC2 deployment
+    variables:
+      ec2-public-ip:
+        default: "0.0.0.0"
+        description: EC2 instance public IP address
+
+paths:
+  /health:
+    get:
+      summary: Check application and database health
+      description: |
+        Returns the health status of the backend application and PostgreSQL database connectivity.
+        This endpoint validates infrastructure readiness before feature deployment.
+
+        **Success**: HTTP 200 with healthy status and connected database
+        **Failure**: HTTP 503 with unhealthy status and disconnected database
+
+        The endpoint executes a lightweight query (SELECT 1) to validate database connectivity
+        without requiring any tables to exist.
+
+      operationId: getHealth
+      tags:
+        - Infrastructure
+
+      responses:
+        '200':
+          description: Application and database are healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                healthy:
+                  summary: Successful health check
+                  value:
+                    status: "healthy"
+                    database: "connected"
+                    timestamp: "2026-01-07T10:30:00.000Z"
+
+        '503':
+          description: Database is unreachable or application is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthErrorResponse'
+              examples:
+                database_unreachable:
+                  summary: Database connection failed
+                  value:
+                    status: "unhealthy"
+                    database: "disconnected"
+                    error: "Database service not reachable"
+                    timestamp: "2026-01-07T10:30:00.000Z"
+
+                database_timeout:
+                  summary: Database connection timeout
+                  value:
+                    status: "unhealthy"
+                    database: "disconnected"
+                    error: "Database connection timeout"
+                    timestamp: "2026-01-07T10:30:00.000Z"
+
+                database_auth_error:
+                  summary: Database authentication failed
+                  value:
+                    status: "unhealthy"
+                    database: "disconnected"
+                    error: "Database authentication error"
+                    timestamp: "2026-01-07T10:30:00.000Z"
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - database
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: ["healthy"]
+          description: Overall application health status
+          example: "healthy"
+
+        database:
+          type: string
+          enum: ["connected"]
+          description: Database connectivity status
+          example: "connected"
+
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO 8601 timestamp when health check was performed
+          example: "2026-01-07T10:30:00.000Z"
+
+    HealthErrorResponse:
+      type: object
+      required:
+        - status
+        - database
+        - error
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: ["unhealthy"]
+          description: Overall application health status
+          example: "unhealthy"
+
+        database:
+          type: string
+          enum: ["disconnected"]
+          description: Database connectivity status
+          example: "disconnected"
+
+        error:
+          type: string
+          description: |
+            User-friendly error message describing the database connectivity failure.
+            This message is sanitized and does not contain sensitive information
+            (no credentials, connection strings, or IP addresses).
+          example: "Database service not reachable"
+          enum:
+            - "Database service not reachable"
+            - "Database connection timeout"
+            - "Database authentication error"
+            - "Database host not found"
+            - "Database connection failed"
+
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO 8601 timestamp when health check was performed
+          example: "2026-01-07T10:30:00.000Z"
+
+tags:
+  - name: Infrastructure
+    description: Infrastructure and connectivity validation endpoints

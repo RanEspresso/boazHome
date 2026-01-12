@@ -1,0 +1,5 @@
+title,description,site,severity,status
+Missing consent form,Consent form not in file for patient 003,Site-101,major,open
+Late visit,Visit week 4 occurred on week 6,Site-202,minor,in_progress
+Drug temp excursion,IP stored above max temp for 6 hours,Site-101,critical,open
+Unblinded email,Coordinator emailed treatment arm to CRA,Site-303,major,resolved

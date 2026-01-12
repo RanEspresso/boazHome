@@ -1,0 +1,520 @@
+openapi: 3.0.3
+info:
+  title: Trial Issue Log - Issues API
+  description: |
+    CRUD API for managing clinical trial protocol deviations and operational problems.
+
+    This API allows trial coordinators to document, track, and manage issues discovered
+    during site visits. Issues include protocol deviations, equipment malfunctions, missing
+    signatures, and other operational problems.
+
+    **Milestone**: 2 - Core Issue Data Operations
+    **Authentication**: None (pilot scope - any client can perform any operation)
+    **Rate Limiting**: None (2-user pilot)
+  version: 1.0.0
+  contact:
+    name: Trial Issue Log Development
+    url: https://github.com/yourusername/espresso
+
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+  - url: http://{ec2-public-ip}:3000
+    description: AWS EC2 deployment
+    variables:
+      ec2-public-ip:
+        default: '3.91.69.125'
+        description: EC2 instance public IP
+
+paths:
+  /issues:
+    get:
+      summary: List all issues (paginated)
+      description: |
+        Retrieve a paginated list of all issues sorted by creation date (newest first).
+
+        Returns issue array with pagination metadata (total count, current page, page size, total pages).
+      operationId: listIssues
+      tags:
+        - Issues
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          description: Number of issues per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Successfully retrieved issues list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueListResponse'
+              examples:
+                emptyList:
+                  summary: Empty database
+                  value:
+                    issues: []
+                    pagination:
+                      total: 0
+                      page: 1
+                      pageSize: 20
+                      totalPages: 0
+                normalList:
+                  summary: Normal response with 3 issues
+                  value:
+                    issues:
+                      - id: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                        title: Missing informed consent signature
+                        description: Subject 102 consent form lacks witness signature
+                        site: Boston General Hospital
+                        severity: critical
+                        status: open
+                        created_at: '2024-01-16T09:30:00Z'
+                        updated_at: '2024-01-16T09:30:00Z'
+                      - id: a1b2c3d4-e5f6-4789-a012-3456789abcde
+                        title: Equipment malfunction
+                        description: Centrifuge stopped mid-cycle
+                        site: Stanford Medical Center
+                        severity: major
+                        status: in_progress
+                        created_at: '2024-01-15T14:45:00Z'
+                        updated_at: '2024-01-15T16:20:00Z'
+                      - id: 9f8e7d6c-5b4a-3210-fedc-ba9876543210
+                        title: Typo in information sheet
+                        description: Study coordinator name misspelled
+                        site: UCLA Medical Center
+                        severity: minor
+                        status: resolved
+                        created_at: '2024-01-10T08:00:00Z'
+                        updated_at: '2024-01-10T10:15:00Z'
+                    pagination:
+                      total: 3
+                      page: 1
+                      pageSize: 20
+                      totalPages: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      summary: Create a new issue
+      description: |
+        Create a new clinical trial issue with all required fields.
+
+        System automatically assigns a unique ID and sets created_at/updated_at timestamps.
+      operationId: createIssue
+      tags:
+        - Issues
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueCreateRequest'
+            examples:
+              criticalIssue:
+                summary: Critical safety issue
+                value:
+                  title: Missing informed consent signature
+                  description: Subject 102 consent form lacks witness signature on page 3
+                  site: Boston General Hospital
+                  severity: critical
+                  status: open
+              majorIssue:
+                summary: Equipment problem
+                value:
+                  title: Equipment malfunction during procedure
+                  description: Centrifuge C-2 stopped mid-cycle, samples re-processed on backup
+                  site: Stanford Medical Center
+                  severity: major
+                  status: in_progress
+      responses:
+        '201':
+          description: Issue created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+              example:
+                id: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                title: Missing informed consent signature
+                description: Subject 102 consent form lacks witness signature on page 3
+                site: Boston General Hospital
+                severity: critical
+                status: open
+                created_at: '2024-01-16T09:30:00Z'
+                updated_at: '2024-01-16T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /issues/{id}:
+    get:
+      summary: Get issue by ID
+      description: |
+        Retrieve detailed information about a specific issue by its unique identifier.
+      operationId: getIssue
+      tags:
+        - Issues
+      parameters:
+        - $ref: '#/components/parameters/IssueId'
+      responses:
+        '200':
+          description: Successfully retrieved issue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+              example:
+                id: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                title: Missing informed consent signature
+                description: Subject 102 consent form lacks witness signature on page 3
+                site: Boston General Hospital
+                severity: critical
+                status: open
+                created_at: '2024-01-16T09:30:00Z'
+                updated_at: '2024-01-16T09:30:00Z'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      summary: Update an existing issue
+      description: |
+        Update any fields of an existing issue. System automatically updates the updated_at timestamp.
+
+        Concurrent writes are protected via database-level locking (SELECT FOR UPDATE).
+      operationId: updateIssue
+      tags:
+        - Issues
+      parameters:
+        - $ref: '#/components/parameters/IssueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueUpdateRequest'
+            examples:
+              statusUpdate:
+                summary: Update status to in_progress
+                value:
+                  status: in_progress
+              severityEscalation:
+                summary: Escalate severity to critical
+                value:
+                  severity: critical
+                  description: Updated description with additional critical findings
+              fullUpdate:
+                summary: Update multiple fields
+                value:
+                  title: Updated title with more context
+                  description: Expanded description with investigation findings
+                  severity: major
+                  status: resolved
+      responses:
+        '200':
+          description: Issue updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+              example:
+                id: f47ac10b-58cc-4372-a567-0e02b2c3d479
+                title: Missing informed consent signature
+                description: Subject 102 consent form lacks witness signature on page 3
+                site: Boston General Hospital
+                severity: critical
+                status: in_progress
+                created_at: '2024-01-16T09:30:00Z'
+                updated_at: '2024-01-16T10:45:00Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Delete an issue
+      description: |
+        Permanently remove an issue from the system. This operation cannot be undone.
+
+        **Warning**: Permanent deletion - no soft delete or recovery mechanism.
+      operationId: deleteIssue
+      tags:
+        - Issues
+      parameters:
+        - $ref: '#/components/parameters/IssueId'
+      responses:
+        '204':
+          description: Issue deleted successfully (no content returned)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  parameters:
+    IssueId:
+      name: id
+      in: path
+      description: Unique issue identifier (UUID)
+      required: true
+      schema:
+        type: string
+        format: uuid
+      example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+
+  schemas:
+    Issue:
+      type: object
+      description: Complete issue record with all fields
+      required:
+        - id
+        - title
+        - description
+        - site
+        - severity
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier (database-generated)
+          example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+        title:
+          type: string
+          maxLength: 500
+          description: Brief summary of the issue
+          example: Missing informed consent signature
+        description:
+          type: string
+          maxLength: 10000
+          description: Detailed explanation of what was observed
+          example: Subject 102 consent form lacks witness signature on page 3. Form dated 2024-01-15.
+        site:
+          type: string
+          maxLength: 200
+          description: Hospital/clinic location where issue was discovered
+          example: Boston General Hospital
+        severity:
+          type: string
+          enum: [minor, major, critical]
+          description: Impact level of the issue
+          example: critical
+        status:
+          type: string
+          enum: [open, in_progress, resolved]
+          description: Current lifecycle state of the issue
+          example: open
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when issue was first documented (auto-generated, immutable)
+          example: '2024-01-16T09:30:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          description: Timestamp when issue was last modified (auto-updated)
+          example: '2024-01-16T09:30:00Z'
+
+    IssueCreateRequest:
+      type: object
+      description: Request body for creating a new issue
+      required:
+        - title
+        - description
+        - site
+        - severity
+        - status
+      properties:
+        title:
+          type: string
+          maxLength: 500
+          description: Brief summary of the issue
+          example: Missing informed consent signature
+        description:
+          type: string
+          maxLength: 10000
+          description: Detailed explanation of what was observed
+          example: Subject 102 consent form lacks witness signature on page 3.
+        site:
+          type: string
+          maxLength: 200
+          description: Hospital/clinic location
+          example: Boston General Hospital
+        severity:
+          type: string
+          enum: [minor, major, critical]
+          description: Impact level
+          example: critical
+        status:
+          type: string
+          enum: [open, in_progress, resolved]
+          description: Current state
+          example: open
+
+    IssueUpdateRequest:
+      type: object
+      description: Request body for updating an issue (all fields optional)
+      properties:
+        title:
+          type: string
+          maxLength: 500
+        description:
+          type: string
+          maxLength: 10000
+        site:
+          type: string
+          maxLength: 200
+        severity:
+          type: string
+          enum: [minor, major, critical]
+        status:
+          type: string
+          enum: [open, in_progress, resolved]
+      minProperties: 1  # At least one field required for update
+
+    IssueListResponse:
+      type: object
+      required:
+        - issues
+        - pagination
+      properties:
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+          description: Array of issue records
+        pagination:
+          $ref: '#/components/schemas/PaginationMetadata'
+
+    PaginationMetadata:
+      type: object
+      required:
+        - total
+        - page
+        - pageSize
+        - totalPages
+      properties:
+        total:
+          type: integer
+          description: Total number of issues across all pages
+          example: 100
+        page:
+          type: integer
+          description: Current page number (1-indexed)
+          example: 1
+        pageSize:
+          type: integer
+          description: Number of issues per page
+          example: 20
+        totalPages:
+          type: integer
+          description: Total number of pages
+          example: 5
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+          example: Validation failed
+        details:
+          type: array
+          description: Detailed validation errors (optional)
+          items:
+            type: object
+            required:
+              - field
+              - message
+            properties:
+              field:
+                type: string
+                description: Field name that failed validation
+                example: title
+              message:
+                type: string
+                description: Validation error message
+                example: Title is required
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Invalid pagination parameters
+            details:
+              - field: page
+                message: Page must be a positive integer
+
+    ValidationError:
+      description: Request body validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            missingFields:
+              summary: Missing required fields
+              value:
+                error: Validation failed
+                details:
+                  - field: title
+                    message: Title is required
+                  - field: severity
+                    message: Severity is required
+            invalidEnum:
+              summary: Invalid enum value
+              value:
+                error: Validation failed
+                details:
+                  - field: severity
+                    message: Must be one of minor, major, critical
+
+    NotFound:
+      description: Issue not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Issue not found
+
+    InternalServerError:
+      description: Internal server error (sanitized for security)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: An internal error occurred
+
+tags:
+  - name: Issues
+    description: CRUD operations for clinical trial issues

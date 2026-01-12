@@ -1,0 +1,25 @@
+title,description,site,severity,status,createdAt
+Missing consent form,Consent form not in file for patient 003,Site-101,major,open,2025-05-01T09:00:00Z
+Late visit,Visit week 4 occurred on week 6,Site-202,minor,in_progress,2025-05-03T12:30:00Z
+Drug temp excursion,IP stored above max temp for 6 hours,Site-101,critical,open,2025-05-10T08:15:00Z
+Unblinded email,Coordinator emailed treatment arm to CRA,Site-303,major,resolved,2025-05-14T16:00:00Z
+Incorrect dosing,Patient received 50mg instead of prescribed 100mg dose,Site-101,critical,open,2025-05-15T10:30:00Z
+Lab sample mislabeled,Blood sample labeled with wrong patient ID,Site-202,major,in_progress,2025-05-16T14:00:00Z
+Expired study drug used,Investigational product past expiration administered to patient,Site-404,critical,open,2025-05-17T08:45:00Z
+Missing safety assessment,Week 8 safety labs not collected per protocol,Site-303,major,open,2025-05-18T11:20:00Z
+Protocol deviation,Patient took prohibited concomitant medication,Site-101,minor,resolved,2025-05-19T09:15:00Z
+Incomplete source documentation,Progress notes missing for screening visit,Site-505,minor,in_progress,2025-05-20T13:00:00Z
+Delayed AE reporting,Serious adverse event reported 5 days late,Site-202,major,resolved,2025-05-21T15:30:00Z
+Wrong randomization number,Subject assigned incorrect randomization sequence,Site-404,critical,in_progress,2025-05-22T10:00:00Z
+ECG not performed,Required electrocardiogram missed at baseline visit,Site-303,major,open,2025-05-23T08:30:00Z
+Informed consent version error,Patient signed outdated consent form version,Site-101,major,in_progress,2025-05-24T11:45:00Z
+Drug accountability discrepancy,IP count does not match dispensing log,Site-505,minor,open,2025-05-25T14:15:00Z
+Visit window violation,Visit conducted 10 days outside protocol window,Site-202,minor,resolved,2025-05-26T09:00:00Z
+Missing pregnancy test,Required pregnancy test not documented before dosing,Site-404,critical,open,2025-05-27T10:30:00Z
+Inadequate storage conditions,Humidity exceeded acceptable range in drug storage,Site-303,major,open,2025-05-28T07:45:00Z
+Training documentation gap,Study coordinator training certificate expired,Site-101,minor,in_progress,2025-05-29T13:30:00Z
+Duplicate subject entry,Same patient enrolled twice with different IDs,Site-505,critical,in_progress,2025-05-30T11:00:00Z
+Query response overdue,Data clarification pending for over 30 days,Site-202,minor,open,2025-05-31T15:00:00Z
+Eligibility criteria violation,Patient enrolled despite exclusion criterion met,Site-404,critical,open,2025-06-01T09:30:00Z
+Device calibration overdue,Blood pressure monitor calibration expired,Site-303,minor,resolved,2025-06-02T10:15:00Z
+Incomplete adverse event form,AE form missing severity and outcome fields,Site-101,major,in_progress,2025-06-03T14:45:00Z

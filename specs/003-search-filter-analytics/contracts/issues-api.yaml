@@ -1,0 +1,392 @@
+openapi: 3.0.3
+info:
+  title: Trial Issue Log API - Search, Filtering & Analytics
+  description: |
+    API endpoints for searching, filtering, and analyzing clinical trial issues.
+    Extends the CRUD API from Milestone 2 with full-text search, categorical filters,
+    dashboard aggregations, and CSV import capabilities.
+  version: 3.0.0
+  contact:
+    name: Espresso Home Assignment
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: http://{ec2-host}:3000
+    description: AWS EC2 deployment
+
+paths:
+  /issues:
+    get:
+      summary: List issues with search and filters
+      description: |
+        Returns a paginated list of issues. Supports full-text search on title,
+        filtering by status and severity, and combines all parameters with AND logic.
+      operationId: listIssues
+      tags:
+        - Issues
+      parameters:
+        - name: q
+          in: query
+          description: Search term for full-text search on issue titles
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+          example: "consent"
+        - name: status
+          in: query
+          description: Filter by issue status
+          required: false
+          schema:
+            type: string
+            enum: [open, in_progress, resolved]
+          example: "open"
+        - name: severity
+          in: query
+          description: Filter by issue severity
+          required: false
+          schema:
+            type: string
+            enum: [minor, major, critical]
+          example: "critical"
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 1
+        - name: pageSize
+          in: query
+          description: Number of items per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+      responses:
+        '200':
+          description: Paginated list of issues
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueListResponse'
+              example:
+                issues:
+                  - id: "550e8400-e29b-41d4-a716-446655440000"
+                    title: "Missing consent form"
+                    description: "Consent form not in file for patient 003"
+                    site: "Site-101"
+                    severity: "major"
+                    status: "open"
+                    created_at: "2025-05-01T09:00:00Z"
+                    updated_at: "2025-05-01T09:00:00Z"
+                pagination:
+                  total: 1
+                  page: 1
+                  pageSize: 20
+                  totalPages: 1
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "Invalid query parameters"
+                details:
+                  - field: "status"
+                    message: "must be one of [open, in_progress, resolved]"
+
+  /issues/dashboard:
+    get:
+      summary: Get dashboard aggregations
+      description: |
+        Returns counts of issues grouped by status and severity.
+        Provides an overview of the current issue landscape.
+      operationId: getDashboard
+      tags:
+        - Dashboard
+      responses:
+        '200':
+          description: Dashboard aggregation counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+              example:
+                statusCounts:
+                  open: 10
+                  in_progress: 5
+                  resolved: 3
+                severityCounts:
+                  minor: 4
+                  major: 8
+                  critical: 6
+        '500':
+          description: Database error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /issues/import:
+    post:
+      summary: Import issues from CSV file
+      description: |
+        Bulk import issues from a CSV file. The file must have headers matching
+        the issue schema: title, description, site, severity, status.
+
+        Uses all-or-nothing transaction semantics: if any row fails validation,
+        no rows are inserted. Maximum 1000 rows per import.
+      operationId: importIssues
+      tags:
+        - Import
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV file with issue data
+      responses:
+        '201':
+          description: Import successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportSuccessResponse'
+              example:
+                message: "Successfully imported 5 issues"
+                count: 5
+        '400':
+          description: Validation error or invalid file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportErrorResponse'
+              examples:
+                validation_error:
+                  summary: Row validation errors
+                  value:
+                    error: "CSV validation failed"
+                    details:
+                      - row: 3
+                        field: "severity"
+                        message: "must be one of [minor, major, critical]"
+                      - row: 5
+                        field: "title"
+                        message: "is required"
+                missing_headers:
+                  summary: Missing required columns
+                  value:
+                    error: "Invalid CSV headers"
+                    details:
+                      - message: "Missing required column: description"
+                too_many_rows:
+                  summary: Row limit exceeded
+                  value:
+                    error: "CSV exceeds maximum row limit"
+                    details:
+                      - message: "Maximum 1000 rows allowed, file contains 1500 rows"
+        '415':
+          description: Unsupported media type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "Only CSV files are allowed"
+
+components:
+  schemas:
+    Issue:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - site
+        - severity
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier
+        title:
+          type: string
+          maxLength: 500
+          description: Brief summary of the issue
+        description:
+          type: string
+          description: Detailed explanation
+        site:
+          type: string
+          maxLength: 200
+          description: Hospital/clinic location
+        severity:
+          type: string
+          enum: [minor, major, critical]
+          description: Impact level
+        status:
+          type: string
+          enum: [open, in_progress, resolved]
+          description: Lifecycle state
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp
+        updated_at:
+          type: string
+          format: date-time
+          description: Last modification timestamp
+
+    Pagination:
+      type: object
+      required:
+        - total
+        - page
+        - pageSize
+        - totalPages
+      properties:
+        total:
+          type: integer
+          description: Total number of items
+        page:
+          type: integer
+          description: Current page number
+        pageSize:
+          type: integer
+          description: Items per page
+        totalPages:
+          type: integer
+          description: Total number of pages
+
+    IssueListResponse:
+      type: object
+      required:
+        - issues
+        - pagination
+      properties:
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    DashboardResponse:
+      type: object
+      required:
+        - statusCounts
+        - severityCounts
+      properties:
+        statusCounts:
+          type: object
+          required:
+            - open
+            - in_progress
+            - resolved
+          properties:
+            open:
+              type: integer
+              description: Count of open issues
+            in_progress:
+              type: integer
+              description: Count of in-progress issues
+            resolved:
+              type: integer
+              description: Count of resolved issues
+        severityCounts:
+          type: object
+          required:
+            - minor
+            - major
+            - critical
+          properties:
+            minor:
+              type: integer
+              description: Count of minor issues
+            major:
+              type: integer
+              description: Count of major issues
+            critical:
+              type: integer
+              description: Count of critical issues
+
+    ImportSuccessResponse:
+      type: object
+      required:
+        - message
+        - count
+      properties:
+        message:
+          type: string
+          description: Success message
+        count:
+          type: integer
+          description: Number of issues imported
+
+    ImportErrorResponse:
+      type: object
+      required:
+        - error
+        - details
+      properties:
+        error:
+          type: string
+          description: Error summary
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              row:
+                type: integer
+                description: Row number (2-indexed, accounting for header)
+              field:
+                type: string
+                description: Field that failed validation
+              message:
+                type: string
+                description: Validation error message
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Error message
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+tags:
+  - name: Issues
+    description: Issue search and filtering operations
+  - name: Dashboard
+    description: Aggregate counts and analytics
+  - name: Import
+    description: Bulk data import from CSV
